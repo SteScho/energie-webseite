@@ -1,0 +1,11 @@
+# Datenordner mit Datenbank, Passwort-Hash und Sitzungen
+data/
+*.sqlite
+*.sqlite-*
+passwort.hash*
+einrichtungscode.txt
+# Sicherungen aus der Anwendung heißen energie-JJJJ-MM-TT.json
+energie-*.json
+# Eigene Anpassungen
+docker-compose.override.yml
+.env

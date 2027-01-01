@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2027 Steffen Schoch
+# SPDX-License-Identifier: MIT
+services:
+  energie:
+    build: .
+    image: energie-webseite
+    ports:
+      - "8230:80"
+    volumes:
+      # Datenordner neben dieser Datei. Er wird beim ersten Start angelegt.
+      - ./data:/data
+    restart: unless-stopped
