@@ -1,6 +1,11 @@
 <?php
 // SPDX-FileCopyrightText: 2027 Steffen Schoch
 // SPDX-License-Identifier: MIT
+
+/**
+ * Einstiegsseite: Ersteinrichtung, Anmeldung und Abmeldung. Nach der Anmeldung liefert sie
+ * das Grundgerüst aus src/seite.php, den Rest übernimmt public/app.js.
+ */
 declare(strict_types=1);
 require __DIR__ . '/../src/app.php';
 start_app();
@@ -9,7 +14,9 @@ $setup = !is_file(PW_FILE);
 // Ersteinrichtung: Nur wer die Dateien auf dem Server lesen kann, kennt den Code.
 $code = $setup ? setup_code() : '';
 
+// Abgeschickte Formulare: Abmelden, Ersteinrichtung oder Anmelden
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Formularfeld als Text. Alles andere, etwa ein Array, zählt als leer.
     $field = fn(string $k): string => is_string($_POST[$k] ?? null) ? $_POST[$k] : '';
     if (!csrf_ok($field('csrf'))) {
         $err = 'Die Seite war zu lange offen. Bitte versuche es noch einmal.';
@@ -43,6 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $in = logged_in();
+// Neueste Änderungszeit als Zusatz in der Adresse, damit Browser nach einem Update keine alten Dateien verwenden
 $v = (string)max(array_map('filemtime', [__DIR__ . '/app.js', __DIR__ . '/calc.js', __DIR__ . '/style.css']));
 ?>
 <!DOCTYPE html>

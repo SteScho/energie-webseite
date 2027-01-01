@@ -115,6 +115,8 @@ Die Vergütung wird nicht von den Stromkosten abgezogen, sondern getrennt gezeig
 | `docs/` | Bilder für diese Anleitung |
 | `docker/`, `Dockerfile`, `docker-compose.yml` | Container |
 
+Jede Datei beginnt mit einer kurzen Beschreibung, die Funktionen sind kommentiert. Zum Einlesen eignet sich `public/calc.js`: Dort stehen am Anfang auch die Bedeutungen der kurzen Feldnamen wie `ap` oder `gp`.
+
 ## Fehler melden
 
 Nenne in einem Issue bitte die Versionsnummer (unten auf der Seite „Einstellungen“) und die Art der Installation. Hänge keine eigene Sicherung an, denn sie enthält deine Verbrauchswerte. Sicherheitslücken bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md). Was sich geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).

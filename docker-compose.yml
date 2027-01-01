@@ -1,5 +1,9 @@
 # SPDX-FileCopyrightText: 2027 Steffen Schoch
 # SPDX-License-Identifier: MIT
+#
+# Startet die Anwendung mit: docker compose up -d --build
+# Links bei „ports“ steht der Port auf dem Server. Er lässt sich frei wählen.
+
 services:
   energie:
     build: .

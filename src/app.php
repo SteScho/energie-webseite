@@ -1,14 +1,28 @@
 <?php
 // SPDX-FileCopyrightText: 2027 Steffen Schoch
 // SPDX-License-Identifier: MIT
+
+/**
+ * Gemeinsame Grundlage für index.php und api.php: Sicherheitskopfzeilen, Anmeldung, Datenbank,
+ * Prüfung der Eingaben und Sicherungen.
+ *
+ * Die Datei definiert nur Konstanten und Funktionen. Wer sie einbindet, ruft zuerst start_app() auf.
+ * Gerechnet wird hier nichts, das macht public/calc.js im Browser.
+ *
+ * Was die kurzen Spaltennamen (ap, gp, from, …) bedeuten, steht am Anfang von public/calc.js.
+ *
+ * Ein neues Feld braucht drei Änderungen: TABLES, einen neuen Schritt in db() und das Eingabefeld in fields() in public/app.js.
+ */
 declare(strict_types=1);
 require __DIR__ . '/config.php';
 ini_set('display_errors', '0');
 date_default_timezone_set('Europe/Berlin');
 
+// Bei jeder Veröffentlichung zusammen mit CHANGELOG.md anpassen
 const VERSION = '1.0.0';
 define('PW_FILE', DATA_DIR . '/passwort.hash');
 define('CODE_FILE', DATA_DIR . '/einrichtungscode.txt');
+// SPARTEN haben Abschläge und ein Abrechnungsjahr, TARIFE haben Preise, BEREICHE lassen sich ein- und ausschalten.
 const SPARTEN = ['strom', 'gas', 'wasser'];
 const TARIFE = ['strom', 'gas', 'wasser', 'pv'];
 const BEREICHE = ['strom', 'gas', 'wasser', 'regen', 'pv'];
@@ -25,8 +39,13 @@ const TABLES = [
 // Zusammen mit dem Bereich eindeutig
 const KEYS = ['readings' => 'd', 'tariffs' => 'from', 'payments' => 'from', 'offers' => 'name'];
 
+/** Text für die Ausgabe in HTML ungefährlich machen. */
 function h(string $s): string { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); }
 
+/**
+ * Muss vor jeder Ausgabe laufen: setzt die Sicherheitskopfzeilen, prüft den Datenordner
+ * und startet die Sitzung. Sitzungen liegen im Datenordner und halten 30 Tage.
+ */
 function start_app(): void
 {
     header_remove('X-Powered-By');
@@ -52,6 +71,7 @@ function start_app(): void
     session_start();
 }
 
+/** Bricht mit einer verständlichen Meldung ab, wenn die Installation nicht stimmt. */
 function stop(string $msg): void
 {
     http_response_code(500);
@@ -59,7 +79,7 @@ function stop(string $msg): void
     exit($msg);
 }
 
-// Einrichtungscode lesen, bei Bedarf neu anlegen. Eine leere Datei (etwa bei voller Platte) gilt nie als Code.
+/** Einrichtungscode lesen, bei Bedarf neu anlegen. Eine leere Datei (etwa bei voller Platte) gilt nie als Code. */
 function setup_code(): string
 {
     $code = is_file(CODE_FILE) ? trim((string)file_get_contents(CODE_FILE)) : '';
@@ -69,21 +89,24 @@ function setup_code(): string
     return $code;
 }
 
+/** Schlüssel der Sitzung, der jede Änderung begleiten muss. Fremde Webseiten kennen ihn nicht. */
 function csrf(): string { return $_SESSION['csrf'] ??= bin2hex(random_bytes(32)); }
+/** Prüft den mitgeschickten Schlüssel. */
 function csrf_ok(?string $t): bool { return is_string($t) && hash_equals(csrf(), $t); }
 
-// Die Sitzung hängt am aktuellen Hash: Nach einem Passwortwechsel gelten alte Sitzungen nicht mehr.
+/** Die Sitzung hängt am aktuellen Hash: Nach einem Passwortwechsel gelten alte Sitzungen nicht mehr. */
 function logged_in(): bool
 {
     return is_file(PW_FILE) && isset($_SESSION['auth']) && hash_equals(hash('sha256', file_get_contents(PW_FILE)), $_SESSION['auth']);
 }
+/** Meldet die aktuelle Sitzung an. Die neue Sitzungsnummer verhindert, dass eine untergeschobene weiter gilt. */
 function log_in(): void
 {
     session_regenerate_id(true);
     $_SESSION = ['auth' => hash('sha256', file_get_contents(PW_FILE))];
 }
 
-// Neuen Hash erst vollständig schreiben, dann austauschen
+/** Neuen Hash erst vollständig schreiben, dann austauschen */
 function set_password(string $pw): void
 {
     if (strlen($pw) < 12) throw new InvalidArgumentException('Das Passwort braucht mindestens 12 Zeichen.');
@@ -92,6 +115,13 @@ function set_password(string $pw): void
     if (file_put_contents($tmp, password_hash($pw, PASSWORD_DEFAULT), LOCK_EX) === false || !rename($tmp, PW_FILE)) throw new RuntimeException('Passwortdatei nicht beschreibbar');
 }
 
+/**
+ * Verbindung zur Datenbank. Legt sie beim ersten Aufruf an und bringt ältere Fassungen auf den neuesten Stand.
+ *
+ * Die Fassung steht in „PRAGMA user_version“, derzeit 4. Für eine Änderung am Aufbau kommt ein Schritt
+ * „if ($version < 5)“ dazu, der am Ende user_version auf 5 setzt, und die Abfrage vor BEGIN steigt auf „< 5“.
+ * Vorhandene Schritte nie ändern, denn bestehende Installationen haben sie schon ausgeführt.
+ */
 function db(): PDO
 {
     static $db = null;
@@ -131,6 +161,10 @@ function db(): PDO
     return $db;
 }
 
+/**
+ * Prüft einen Wert gegen seinen Typ aus TABLES und gibt ihn bereinigt zurück.
+ * @throws InvalidArgumentException mit einer Meldung für die Oberfläche
+ */
 function clean(string $type, $v)
 {
     $opt = substr($type, -1) === '?';
@@ -155,6 +189,7 @@ function clean(string $type, $v)
     throw new InvalidArgumentException('Eine Angabe ist ungültig.');
 }
 
+/** Prüft eine Zeile und speichert sie: mit id als Änderung, ohne id als neuen Eintrag. */
 function save_row(PDO $db, string $table, array $row): void
 {
     $vals = [];
@@ -173,16 +208,18 @@ function save_row(PDO $db, string $table, array $row): void
     }
 }
 
+/** Speichert den Beginn des Abrechnungsjahres (MM-TT) für eine Sparte. */
 function save_setting(PDO $db, array $r): void
 {
     $s = clean('sparte', $r['s'] ?? null);
     $start = $r['start'] ?? '';
+    // 2024 ist ein Schaltjahr. So wird der 29. Februar erkannt und mit eigener Meldung abgelehnt.
     clean('date', '2024-' . (is_string($start) ? $start : ''));
     if ($start === '02-29') throw new InvalidArgumentException('Bitte wähle einen anderen Tag als den 29. Februar.');
     $db->prepare('REPLACE INTO settings (s, start) VALUES (?, ?)')->execute([$s, $start]);
 }
 
-// Ersetzt den gesamten Bestand durch eine Sicherung. Läuft in der Transaktion des Aufrufers.
+/** Ersetzt den gesamten Bestand durch eine Sicherung. Läuft in der Transaktion des Aufrufers. */
 function import_all(PDO $db, array $x): void
 {
     foreach (array_merge(array_keys(TABLES), ['settings']) as $t) {
@@ -200,7 +237,7 @@ function import_all(PDO $db, array $x): void
     if (is_array($x['modules'] ?? null)) save_modules($db, $x['modules']);
 }
 
-// Fügt nur hinzu, was es noch nicht gibt. Maßgeblich sind Zähler oder Bereich und Datum, bei Angeboten der Name.
+/** Fügt nur hinzu, was es noch nicht gibt. Maßgeblich sind Zähler oder Bereich und Datum, bei Angeboten der Name. */
 function import_merge(PDO $db, array $x): array
 {
     $n = ['neu' => 0, 'vorhanden' => 0];
@@ -226,6 +263,7 @@ function import_merge(PDO $db, array $x): array
     return $n;
 }
 
+/** Schaltet Bereiche ein oder aus. Mindestens einer muss eingeschaltet bleiben. */
 function save_modules(PDO $db, array $m): void
 {
     $q = $db->prepare('UPDATE modules SET aktiv = ? WHERE s = ?');
@@ -233,6 +271,7 @@ function save_modules(PDO $db, array $m): void
     if (!(int)$db->query('SELECT SUM(aktiv) FROM modules')->fetchColumn()) throw new InvalidArgumentException('Mindestens ein Bereich muss eingeschaltet bleiben.');
 }
 
+/** Gesamter Datenstand. Er ist zugleich die Antwort der Schnittstelle und der Inhalt einer Sicherung. */
 function state(): array
 {
     $out = [];
@@ -250,7 +289,7 @@ function state(): array
     return $out;
 }
 
-// Ein Gerät kann sich im eigenen IPv6-Netz beliebig viele Adressen geben, deshalb zählt dort das /64-Netz.
+/** Ein Gerät kann sich im eigenen IPv6-Netz beliebig viele Adressen geben, deshalb zählt dort das /64-Netz. */
 function client_net(): string
 {
     $ip = $_SERVER['REMOTE_ADDR'] ?? '';
@@ -260,7 +299,7 @@ function client_net(): string
     return inet_ntop(substr($b, 0, 8) . str_repeat("\0", 8)) . '/64';
 }
 
-// Höchstens 5 Fehlversuche je Adresse in 15 Minuten. Der Versuch wird vor der Prüfung gezählt.
+/** Höchstens 5 Fehlversuche je Adresse in 15 Minuten. Der Versuch wird vor der Prüfung gezählt. */
 function attempt_allowed(): bool
 {
     $ip = client_net();
@@ -273,4 +312,5 @@ function attempt_allowed(): bool
     db()->exec('COMMIT');
     return $ok;
 }
+/** Setzt die gezählten Fehlversuche nach einer erfolgreichen Anmeldung zurück. */
 function attempts_clear(): void { db()->prepare('DELETE FROM attempts WHERE ip = ?')->execute([client_net()]); }

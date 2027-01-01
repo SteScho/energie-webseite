@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2027 Steffen Schoch
 # SPDX-License-Identifier: MIT
+# Sperrt diesen Ordner, falls er doch einmal im Web-Verzeichnis landet.
 <IfModule mod_authz_core.c>
 Require all denied
 </IfModule>

@@ -2,6 +2,9 @@
 /*
 SPDX-FileCopyrightText: 2027 Steffen Schoch
 SPDX-License-Identifier: MIT
+
+Grundgerüst der Anwendung nach der Anmeldung, eingebunden von public/index.php.
+Die Abschnitte mit „v-…“ sind die einzelnen Seiten. public/app.js füllt sie und blendet immer nur eine ein.
 */
 ?>
 <div class="top"><a class="logo" href="#uebersicht"><img src="logo.svg" width="36" height="36" alt="Energiekosten im Blick, zur Übersicht"></a><span id="hier" aria-hidden="true"></span><button type="button" id="menu" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Menü</button><nav id="nav" aria-label="Bereiche"><a href="#uebersicht">Übersicht</a><a href="#eingabe">Zählerstände eingeben</a><a href="#strom">Strom</a><a href="#pv">PV</a><a href="#gas">Gas</a><a href="#wasser">Wasser</a><a href="#regen">Regenwasser</a><a href="#tarife">Tarife</a><a href="#vergleich">Vergleich</a><a href="#einstellungen">Einstellungen</a></nav></div>

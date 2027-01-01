@@ -1,10 +1,26 @@
 <?php
 // SPDX-FileCopyrightText: 2027 Steffen Schoch
 // SPDX-License-Identifier: MIT
+
+/**
+ * JSON-Schnittstelle für public/app.js. Nur für angemeldete Nutzer.
+ *
+ * GET              gesamter Datenstand
+ * GET ?export=1    derselbe Stand als Datei zum Herunterladen (Sicherung)
+ * POST             Änderung als JSON, mit dem CSRF-Schlüssel in der Kopfzeile X-CSRF:
+ *   { op: 'save', table, items: [...] }     anlegen oder ändern (mit id)
+ *   { op: 'delete', table, id }             löschen
+ *   { op: 'import', mode, data }            Sicherung einspielen, mode „merge“ ergänzt, sonst wird alles ersetzt
+ *   { op: 'modules', modules: { gas: 0 } }  Bereiche ein- und ausschalten
+ *   { op: 'password', old, new }            Passwort ändern
+ *
+ * Jede erfolgreiche Antwort enthält den vollständigen neuen Datenstand, jeder Fehler { error: 'Text' }.
+ */
 declare(strict_types=1);
 require __DIR__ . '/../src/app.php';
 start_app();
 
+/** Antwort als JSON senden und das Skript beenden. */
 function out($x, int $code = 200): void
 {
     http_response_code($code);
@@ -36,8 +52,10 @@ try {
         $_SESSION['auth'] = hash('sha256', (string)file_get_contents(PW_FILE));
         out(state());
     }
+    // Nur bekannte Tabellen zulassen, denn der Name steht weiter unten direkt im SQL.
     if (!is_string($table) || (!isset(TABLES[$table]) && !($table === 'settings' && $op === 'save') && $op !== 'import' && $op !== 'modules')) out(['error' => 'Ungültige Anfrage.'], 400);
     $db = db();
+    // Ab hier gilt ganz oder gar nicht: Bei einem Fehler endet das Skript ohne commit, und SQLite verwirft alle Änderungen.
     $db->beginTransaction();
     if ($op === 'import') {
         if (!is_array($in['data'] ?? null)) throw new InvalidArgumentException('Das ist keine Sicherung dieser Anwendung.');
